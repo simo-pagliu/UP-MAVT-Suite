@@ -3018,7 +3018,7 @@ function RunUpMavtPage({ studySessionId, onNavigate }) {
                         <AlertIcon />
                         <AlertDescription>
                           <strong>Important:</strong> This step is required to unlock all following workflow steps.
-                          Steps 2-6 will remain disabled until weights are computed and saved.
+                          Steps 2-5 will remain disabled until weights are computed and saved.
                         </AlertDescription>
                       </Alert>
                       <Alert status="warning" borderRadius="md">
