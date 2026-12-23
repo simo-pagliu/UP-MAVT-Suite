@@ -68,8 +68,8 @@ For readers who know version 1.0.0, these are the changes you will notice:
 
 Everything happens in a single web app with three steps, as shown on the landing page:
 
-![Landing page, with the three-step overview and the three entry points (access a session, create a case study, upload a case study)](img/login-landing.png)
-*The landing page: a decision-maker clicks "Access an existing session"; a practitioner creates or uploads a case study.*
+![Landing page, with the three-step overview, the three entry points (access a session, create a case study, upload a case study), and the version line at the bottom of the left column](img/login-landing.png)
+*The landing page: a decision-maker clicks "Access an existing session"; a practitioner creates or uploads a case study. The line at the bottom of the left column shows the version, here 1.1.0, the latest release.*
 
 1. **Define the input**: a practitioner creates a case study, namely the alternatives, the criteria, and the (possibly uncertain) data behind each one. *(Part 1 below.)*
 2. **Elicitation**: one or more decision-makers each complete a guided session recording their personal preferences. *(Parts 2 and 3 below.)*
@@ -134,8 +134,8 @@ With the case study defined, the next step is to create a session for each perso
 
 On the **"Manage Elicitation Session"** page (the page itself is titled "Case Study"), click **"Create New"** to generate a new session. The software generates a unique **session code** automatically; share it with the corresponding decision-maker (or open the session yourself, if you're running the elicitation in person).
 
-![The Case Study page listing two elicitation sessions, both showing 100% progress on all three steps and locked](img/case-study-sessions.png)
-*Two decision-maker sessions, both fully elicited (green progress badges) and locked, ready to be used in the analysis.*
+![The Case Study page listing two elicitation sessions, each with a short note in the Notes column, complete on all three steps, and locked](img/case-study-sessions.png)
+*Two decision-maker sessions, both fully elicited (green progress badges) and locked, ready to be used in the analysis. The Notes column records who each decision-maker is.*
 
 The table shows, per session:
 
@@ -253,8 +253,8 @@ The **Introduction** tab is the app's own guide to the method. For each of the f
 
 When the computation finishes, pick a decision-maker under **View weight space for** to see their **Weight Space Plot**, the region of weights consistent with their answers. Click **Declared vs Computed Ratios** to check that the weight ratios the algorithm derived roughly match the ones the decision-maker declared; ratios that diverge widely may point to confused or contradictory answers.
 
-![Step 1 of Run UP-MAVT, showing the selected session, the workflow tabs, and (after running) the weight-space plot and a declared-vs-computed consistency chart](img/run-upmavt-step1-weights.png)
-*Weight computation results: the weight space for one decision-maker, and a check of how closely the computed weights reproduce that decision-maker's original trade-off answers. Here the two series line up closely, a sign of a consistent set of trade-off answers.*
+![Step 1 of Run UP-MAVT after Run Compute Weights: the workflow tabs starting with Introduction, Session Selection inside Step 1, the Weight Space Plot, and the Declared vs Computed Ratios chart expanded](img/run-upmavt-step1-weights.png)
+*Weight computation results: the weight space for one decision-maker, and a check of how closely the computed weights reproduce that decision-maker's original trade-off answers. This example is a small study with four criteria and one decision-maker whose trade-off answers are consistent with each other, so the two series line up closely.*
 
 ##### Confidence Review
 
@@ -269,6 +269,9 @@ Below the results, **Confidence Review** lists every selected decision-maker, wi
 | **Effective** | The confidence the analysis will use, in green when raised and orange when lowered |
 
 Adjustments add up: a criterion's effective confidence is its declared value, plus the overall adjustment, plus the adjustment for its category (QI or VF), plus its own, clipped to the 0 to 4 scale. Use them when you have reason to believe a decision-maker over- or under-stated their confidence: for example, you observed hesitation during the elicitation, or the Declared vs Computed Ratios flag a problem. Adjustments save automatically, are never shown to the decision-maker, and apply the next time you run Steps 2 to 5; there is no need to run Step 1 again.
+
+![The Confidence Review with the first decision-maker expanded: the All Qualitative Indicators row adjusted by -1.0, and the effective confidence of the qualitative criterion lowered from 2 to 1](img/run-upmavt-step1-confidence-review.png)
+*The practitioner noted that the first decision-maker hesitated when ranking, so their qualitative indicators are adjusted by -1.0. The effective confidence of "Satisfaction with terminal operations" drops from 2 to 1, shown in orange, and the badge counts 1 of 9 rows adjusted.*
 
 Confidence only sets the width of the uncertainty bands. It does not change how often a decision-maker's opinion is drawn when opinions are pooled: that is the [opinion weight](#opinion-weights).
 
@@ -287,8 +290,8 @@ Set **MC Iterations** (200 by default), optionally set the [opinion weights](#op
 
 The result is a **ranking heatmap** per method: rows are ranks (1st, 2nd, ...), columns are alternatives, and each cell is the percentage of Monte Carlo runs in which that alternative landed at that rank. Comparing the heatmaps side by side tells you how sensitive the ranking is to the choice of aggregation method: the more they agree, the more robust the conclusion.
 
-![Three ranking heatmaps (WAM, GEO, HAR) for the seven ports, run side by side](img/run-upmavt-step2-aggregation.png)
-*Comparing how WAM, GEO and HAR rank the ports: Gdansk and Piraeus/Koper dominate the top ranks under all three, a reassuring sign.*
+![Step 2 of Run UP-MAVT: the seven method cards with WAM, GEO and HAR checked and WAM marked Use for next steps, and the WAM, GEO and HAR ranking heatmaps side by side](img/run-upmavt-step2-aggregation.png)
+*Comparing how WAM, GEO and HAR rank the ports. Under WAM, Koper and Rotterdam share the top rank and Genoa is almost always last; under GEO and HAR, Antwerp moves to the top and Piraeus to the bottom. The methods disagree, so the choice of method matters for this study. At this window width, each heatmap scrolls sideways to show the remaining ports.*
 
 Finally, mark one of the checked methods as **Use for next steps**. That method and its α are used in Steps 3 to 5, which show them at the top, read-only, with a **Change in Step 2** link. The methods you checked, their α values and your choice are saved with the study.
 
@@ -306,8 +309,8 @@ The same weights apply in Steps 2 and 5, and they save automatically. The SMC st
 
 This step uses the method and α chosen in Step 2. Set **MC Iterations** (1,000 by default) and click **"Run Uncertainty Analysis"**. This produces one chart per alternative, showing each decision-maker's individual value distribution (SMC, not aggregated), labelled with the session's friendly name or code. Wide, overlapping curves mean more uncertainty in that alternative's score; narrow, well-separated curves mean the model is confident. If an alternative's uncertainty is too large to draw a meaningful conclusion, that is a signal to go back and review the input data.
 
-![Value-distribution charts, one per alternative, each showing two overlapping coloured curves (one per decision-maker)](img/run-upmavt-step3-uncertainty.png)
-*How much each alternative's value could plausibly vary, per decision-maker, before aggregation.*
+![Step 3 of Run UP-MAVT: value-distribution charts, one per alternative, each showing two overlapping coloured curves (one per decision-maker) below its distribution statistics table](img/run-upmavt-step3-uncertainty.png)
+*How much each alternative's value could plausibly vary, per decision-maker, before aggregation. These sessions have no friendly name, so the charts are labelled with the session codes.*
 
 For a numeric reading, click **Distribution stats** above a chart. It opens a table with one row per decision-maker: mean, median, standard deviation, interquartile range, skewness, kurtosis, minimum, the 5th, 25th, 75th and 95th percentiles, and maximum; the ⓘ icon in each column heading explains what it measures. The download icon next to the table saves it as CSV, and the one on each chart saves the chart as an image.
 
@@ -323,12 +326,15 @@ where $p_i(x)$ is the probability that decision-maker $i$ gives the alternative 
 
 On the right of the step's settings, **Included Sessions** lets you act on what you see. If one decision-maker's judgements diverge sharply from the rest, you can uncheck their session and run the step again; you may also want to analyze distinct groups of decision-makers separately. This is the same selection as in Step 1, so it carries forward to Step 5.
 
+![Step 4 of Run UP-MAVT: the Included Sessions list next to the method chosen in Step 2, and one value-distribution chart per port, each with a Consensus badge](img/run-upmavt-step4-consensus.png)
+*The two decision-makers agree most on Hamburg (consensus 63%) and least on Koper (2%), where their curves barely overlap.*
+
 #### Step 5: Final Results
 
 This step uses the method and α chosen in Step 2, and the opinion weights from **Advanced (NSMC)**, shared with Step 2. Click **"Run Results"**. This re-runs the aggregation with a much larger number of Monte Carlo samples (10,000 by default, versus a few hundred to a few thousand in the earlier exploratory steps) to produce the final, publication-quality **Results Heatmap**, in the same rank-probability format as Step 2, but now this is the number you report.
 
-![The final Results Heatmap: rank probabilities for all seven ports after the full-resolution run](img/run-upmavt-step5-results.png)
-*The final ranking: Gdansk is the clear top choice, followed closely by Piraeus and Koper.*
+![Step 5 of Run UP-MAVT: the final Results Heatmap with WAM, the method chosen in Step 2, showing rank probabilities for all seven ports after the full-resolution run](img/run-upmavt-step5-results.png)
+*The final ranking: Rotterdam and Koper share the top rank (first in 43% and 36% of runs), and Genoa is last in almost every run (98%).*
 
 The **"Export Results"** button opens a dialog where you choose what goes into a single ZIP file:
 
