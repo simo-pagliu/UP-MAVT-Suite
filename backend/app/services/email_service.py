@@ -104,6 +104,26 @@ def _uuid_link(base_url, study_session_id):
     return f"{base_url}/?uuid={safe_uuid}"
 
 
+def _oauth2_error_detail(response):
+    """Return Microsoft's reason for refusing a token request, or ``''``.
+
+    The token endpoint explains a refusal in its JSON body, for example
+    ``invalid_client: AADSTS7000222: The provided client secret keys for app
+    '...' are expired.``  Only the first line of ``error_description`` is
+    kept: the rest repeats trace and correlation IDs.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        return ''
+    if not isinstance(body, dict):
+        return ''
+    error = str(body.get('error') or '').strip()
+    description_lines = str(body.get('error_description') or '').strip().splitlines()
+    description = description_lines[0].strip() if description_lines else ''
+    return ': '.join(part for part in (error, description) if part)
+
+
 def _get_secret_env(var_name):
     """Read a secret from VAR or VAR_FILE (Docker secret pattern)."""
     value = os.getenv(var_name, '').strip()
@@ -237,7 +257,18 @@ class EmailService:
             },
             timeout=self._smtp_timeout_seconds,
         )
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            # The status line alone ("401 Client Error: Unauthorized") does not say
+            # why, e.g. an expired client secret; Microsoft's body does.
+            detail = _oauth2_error_detail(response)
+            if not detail:
+                raise
+            raise requests.HTTPError(
+                f'OAuth2 token request refused (HTTP {response.status_code}): {detail}',
+                response=response,
+            ) from exc
         token = response.json().get('access_token', '').strip()
         if not token:
             raise ValueError('OAuth2 token response missing access_token')
@@ -301,7 +332,9 @@ class EmailService:
                     'oauth2 token retrieval',
                 )
                 result['oauth2']['token_ok'] = True
-            except (requests.RequestException, ValueError) as exc:
+            except (requests.RequestException, ValueError, TimeoutError) as exc:
+                # TimeoutError: the token endpoint did not answer at all, which
+                # _run_with_timeout reports instead of a requests error.
                 result['oauth2']['token_ok'] = False
                 result['error_stage'] = 'oauth2_token'
                 result['error'] = str(exc)
@@ -331,18 +364,21 @@ class EmailService:
                 result['oauth2']['smtp_auth_ok'] = True
             return result
 
+        # TimeoutError first: it is a subclass of OSError, so after the tuple below
+        # it would never be reached and a server that does not answer would be
+        # reported as a refused login.
+        except TimeoutError as exc:
+            result['error_stage'] = 'timeout'
+            result['error'] = str(exc)
+            if self._oauth2_enabled:
+                result['oauth2']['smtp_auth_ok'] = False
+            return result
         except (
             smtplib.SMTPException,
             ConnectionError,
             OSError,
         ) as exc:
             result['error_stage'] = 'smtp_auth'
-            result['error'] = str(exc)
-            if self._oauth2_enabled:
-                result['oauth2']['smtp_auth_ok'] = False
-            return result
-        except TimeoutError as exc:
-            result['error_stage'] = 'timeout'
             result['error'] = str(exc)
             if self._oauth2_enabled:
                 result['oauth2']['smtp_auth_ok'] = False

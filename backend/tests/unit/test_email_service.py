@@ -148,6 +148,52 @@ class TestEmailServiceOAuth2:
         smtp_mock.login.assert_not_called()
         smtp_mock.docmd.assert_called_once()
 
+    @staticmethod
+    def _token_response(status_code, body):
+        """A real requests.Response, so raise_for_status behaves as in production."""
+        import json
+        import requests
+
+        response = requests.Response()
+        response.status_code = status_code
+        response.reason = 'Unauthorized'
+        response.url = 'https://login.microsoftonline.com/tenant-id/oauth2/v2.0/token'
+        response._content = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return response
+
+    def test_refused_token_reports_microsoft_reason(self, monkeypatch):
+        svc = self._svc(monkeypatch)
+        refusal = self._token_response(401, {
+            'error': 'invalid_client',
+            'error_description': (
+                "AADSTS7000222: The provided client secret keys for app 'client-id' are expired.\r\n"
+                'Trace ID: 1111 Correlation ID: 2222 Timestamp: 2026-12-23 10:00:00Z'
+            ),
+        })
+
+        with patch('smtplib.SMTP', return_value=self._mock_smtp()), patch(
+            'app.services.email_service.requests.post', return_value=refusal
+        ):
+            result = svc.send_session_confirmation('user@example.com', 'sid-expired-secret')
+
+        assert result['status'] == 'failed'
+        assert 'HTTP 401' in result['error']
+        assert 'invalid_client: AADSTS7000222' in result['error']
+        assert 'are expired' in result['error']
+        assert 'Trace ID' not in result['error']
+
+    def test_refused_token_without_json_body_keeps_status_line(self, monkeypatch):
+        svc = self._svc(monkeypatch)
+        refusal = self._token_response(401, b'<html>not json</html>')
+
+        with patch('smtplib.SMTP', return_value=self._mock_smtp()), patch(
+            'app.services.email_service.requests.post', return_value=refusal
+        ):
+            result = svc.send_session_confirmation('user@example.com', 'sid-no-body')
+
+        assert result['status'] == 'failed'
+        assert '401 Client Error' in result['error']
+
     def test_missing_oauth2_settings_returns_failed(self, monkeypatch):
         monkeypatch.setenv('SMTP_HOST', 'smtp.office365.com')
         monkeypatch.setenv('EMAIL_AUTH_MODE', 'oauth2')
@@ -250,3 +296,71 @@ class TestEmailServiceTimeouts:
         assert result['status'] == 'failed'
         assert result['error_code'] == 'timeout'
         assert 'timed out' in result['error']
+
+
+class TestEmailServiceDiagnostics:
+    """diagnose_auth reports each failure stage instead of raising."""
+
+    def _oauth2_env(self, monkeypatch):
+        monkeypatch.setenv('SMTP_HOST', 'smtp.office365.com')
+        monkeypatch.setenv('SMTP_PORT', '587')
+        monkeypatch.setenv('EMAIL_AUTH_MODE', 'oauth2')
+        monkeypatch.setenv('SMTP_USER', 'sender@example.com')
+        monkeypatch.setenv('OAUTH2_TENANT_ID', 'tenant-id')
+        monkeypatch.setenv('OAUTH2_CLIENT_ID', 'client-id')
+        monkeypatch.setenv('OAUTH2_CLIENT_SECRET', 'client-secret')
+
+    def test_token_endpoint_not_answering_is_reported(self, monkeypatch):
+        import time
+
+        self._oauth2_env(monkeypatch)
+        monkeypatch.setenv('SMTP_TIMEOUT_SECONDS', '0.05')
+        from app.services.email_service import EmailService
+        svc = EmailService()
+
+        def _hanging_post(*_args, **_kwargs):
+            time.sleep(0.5)
+
+        with patch('app.services.email_service.requests.post', side_effect=_hanging_post), \
+                patch('smtplib.SMTP') as smtp_cls:
+            result = svc.diagnose_auth()
+
+        assert result['status'] == 'failed'
+        assert result['error_stage'] == 'oauth2_token'
+        assert result['oauth2']['token_ok'] is False
+        assert 'timed out' in result['error']
+        smtp_cls.assert_not_called()
+
+    def test_smtp_server_not_answering_is_reported_as_timeout(self, monkeypatch):
+        monkeypatch.setenv('SMTP_HOST', 'smtp.example.com')
+        monkeypatch.setenv('EMAIL_AUTH_MODE', 'basic')
+        from app.services.email_service import EmailService
+        svc = EmailService()
+
+        with patch('smtplib.SMTP', side_effect=TimeoutError('timed out')):
+            result = svc.diagnose_auth()
+
+        assert result['status'] == 'failed'
+        assert result['error_stage'] == 'timeout'
+
+    def test_smtp_login_refused_is_reported_as_smtp_auth(self, monkeypatch):
+        import smtplib
+
+        monkeypatch.setenv('SMTP_HOST', 'smtp.example.com')
+        monkeypatch.setenv('EMAIL_AUTH_MODE', 'basic')
+        monkeypatch.setenv('SMTP_USER', 'sender@example.com')
+        monkeypatch.setenv('SMTP_PASSWORD', 'wrong')
+        from app.services.email_service import EmailService
+        svc = EmailService()
+
+        smtp_instance = MagicMock()
+        smtp_instance.__enter__ = MagicMock(return_value=smtp_instance)
+        smtp_instance.__exit__ = MagicMock(return_value=False)
+        smtp_instance.login.side_effect = smtplib.SMTPAuthenticationError(535, b'5.7.3 Authentication unsuccessful')
+
+        with patch('smtplib.SMTP', return_value=smtp_instance):
+            result = svc.diagnose_auth()
+
+        assert result['status'] == 'failed'
+        assert result['error_stage'] == 'smtp_auth'
+        assert '535' in result['error']
